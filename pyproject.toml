@@ -27,8 +27,20 @@ extend-exclude = ["dbt/target", "dbt/dbt_packages"]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 ignore = ["S101", "RUF001", "RUF002"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["itsi", "saas_core", "conftest", "tests"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and request parameters as call defaults by design.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Query", "fastapi.params.Depends"]
+
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S"]
+"tests/*" = ["S", "RUF059"]
+"packages/*/tests/*" = ["S", "RUF059"]
+# FastAPI routers: dependency factories (core.org_context(...)) and Path()/Query() are call defaults by design.
+"src/itsi/service/api.py" = ["B008"]
+"packages/saas-core/src/saas_core/*.py" = ["B008"]
+"migrations/versions/*" = ["E501", "UP007", "UP035", "I001", "W291"]
 # Query modules build SQL from allow-listed identifiers and fixed fragments only;
 # every user-supplied value is passed as a bound parameter (see tests/test_dashboard_and_reports.py).
 "src/itsi/dashboard_data.py" = ["S608"]
@@ -37,6 +49,8 @@ ignore = ["S101", "RUF001", "RUF002"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra"
 filterwarnings = ["ignore::DeprecationWarning"]
 markers = ["full: needs the full downloaded dataset and warehouse"]

@@ -1,3 +1,58 @@
+{% if var('source_format', 'event_log') == 'snapshot' %}
+-- Snapshot mode: the customer export already has one row per incident.
+-- Lifecycle fields that only an event log can provide (first assignment, event count,
+-- initial priority, "ever awaiting") are NULL or derived from the current row.
+{% set targets = var('sla_targets_hours', {}) %}
+
+with s as (
+    select
+        *,
+        case when incident_state in ('Resolved', 'Closed') then coalesce(resolved_at, closed_at) end as resolved_effective
+    from {{ ref('stg_incident_snapshots') }}
+)
+
+select
+    incident_id,
+    incident_state                                                   as final_state,
+    opened_at,
+    first_response_at,
+    cast(null as timestamp)                                          as first_assigned_at,
+    resolved_at,
+    closed_at,
+    opened_at                                                        as first_event_at,
+    greatest(opened_at, coalesce(updated_at, opened_at), coalesce(resolved_at, opened_at),
+             coalesce(closed_at, opened_at), coalesce(first_response_at, opened_at)) as last_event_at,
+    cast(null as bigint)                                             as event_count,
+    priority_code,
+    priority_label,
+    priority_code                                                    as initial_priority_code,
+    cast(null as integer)                                            as impact_code,
+    cast(null as integer)                                            as urgency_code,
+    category,
+    subcategory,
+    assignment_group,
+    assigned_to,
+    contact_type,
+{% if var('sla_mode', 'source') == 'targets' %}
+    case
+        when resolved_effective is null then null
+{% for code, hours in targets.items() %}
+        when priority_code = {{ code | int }} then date_diff('minute', opened_at, resolved_effective) <= {{ (hours | float) * 60 }}
+{% endfor %}
+        else null
+    end                                                              as made_sla,
+{% else %}
+    source_sla_met                                                   as made_sla,
+{% endif %}
+    reassignment_count,
+    reopen_count,
+    cast(null as boolean)                                            as used_knowledge_base,
+    closed_code,
+    cast(null as boolean)                                            as linked_to_problem,
+    incident_state = 'Awaiting'                                      as was_ever_awaiting
+from s
+
+{% else %}
 -- Collapse the event log to one row per incident.
 -- Final attributes come from the latest event; lifecycle timestamps are derived
 -- from the full event history.
@@ -66,3 +121,4 @@ select
 from latest l
 join history h using (incident_id)
 join first_event f using (incident_id)
+{% endif %}

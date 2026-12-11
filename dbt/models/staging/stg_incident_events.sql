@@ -2,7 +2,8 @@
     config(
         materialized='incremental',
         unique_key='event_id',
-        on_schema_change='fail'
+        on_schema_change='fail',
+        enabled=(var('source_format', 'event_log') == 'event_log')
     )
 }}
 

@@ -16,6 +16,12 @@ sources:
             data_tests: [not_null]
       - name: quarantine_events
         description: Rows rejected by the source contract, with the reasons.
+      - name: incident_snapshots
+        description: >
+          Customer incident exports (one row per incident per upload), mapped onto the canonical contract by
+          src/itsi/mapping.py. Append-only; staging keeps the latest row per incident.
+      - name: quarantine_snapshots
+        description: Customer rows rejected by the mapping contract, with the reasons.
 
 models:
   - name: stg_incident_events

@@ -18,8 +18,6 @@ models:
           - accepted_values:
               arguments:
                 values: ['Critical', 'High', 'Moderate', 'Low']
-      - name: sla_met
-        data_tests: [not_null]
       - name: resolution_band
         data_tests: [not_null]
 

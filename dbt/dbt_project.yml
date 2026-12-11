@@ -15,6 +15,15 @@ flags:
 vars:
   # Incidents still open longer than this many days are flagged as aged backlog.
   aged_backlog_days: 30
+  # 'event_log': ServiceNow audit-log events (UCI #498 layout, raw.incident_events).
+  # 'snapshot': one row per incident mapped from a customer export (raw.incident_snapshots).
+  source_format: event_log
+  # Snapshot mode only. 'source': use the export's own SLA flag (mapped sla_met column).
+  # 'targets': SLA met when calendar resolution time <= the target for the incident's priority.
+  sla_mode: source
+  # Snapshot + targets mode: resolution target in hours per priority code, e.g. {"1": 4, "2": 8}.
+  # Priorities without a target get no SLA result (shown as "not configured"), never an assumed value.
+  sla_targets_hours: {}
 
 models:
   itsi:

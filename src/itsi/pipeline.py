@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -34,7 +35,13 @@ def _dbt_executable() -> str:
     return found
 
 
-def run_dbt(settings: Settings, command: str = "build", extra_args: list[str] | None = None) -> None:
+def run_dbt(
+    settings: Settings,
+    command: str = "build",
+    extra_args: list[str] | None = None,
+    dbt_vars: dict | None = None,
+    work_dir: Path | None = None,
+) -> None:
     """Run a dbt command in a subprocess against the configured DuckDB file.
 
     A subprocess (rather than dbt's in-process runner) guarantees dbt's DuckDB
@@ -50,6 +57,11 @@ def run_dbt(settings: Settings, command: str = "build", extra_args: list[str] | 
         str(settings.dbt_dir),
         *(extra_args or []),
     ]
+    if dbt_vars:
+        args += ["--vars", json.dumps(dbt_vars)]
+    if work_dir is not None:
+        # Per-workspace compiled output and logs, so concurrent workspaces never share dbt's target folder.
+        args += ["--target-path", str(work_dir / "target"), "--log-path", str(work_dir / "logs")]
     env = {**os.environ, "ITSI_DB_PATH": str(settings.db_path)}
     log.info("running dbt", extra={"dbt_args": args[1:]})
     completed = subprocess.run(args, env=env, capture_output=True, text=True, check=False)  # noqa: S603 - fixed argv
