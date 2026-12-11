@@ -57,6 +57,8 @@ browser ──> Next.js (web/)  ── /api/* proxied ──> FastAPI (src/itsi/
 
 ## Running it
 
+On a server with HTTPS and backups: see [DEPLOY.md](DEPLOY.md). Locally:
+
 Local development (PostgreSQL and MailHog in Docker, API and web from source):
 
 ```bash

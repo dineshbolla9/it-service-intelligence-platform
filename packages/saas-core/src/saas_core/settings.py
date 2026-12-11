@@ -53,6 +53,8 @@ class CoreSettings:
                 raise ConfigError("APP_COOKIE_SECURE must be true in production (HTTPS only)")
             if not self.app_base_url.startswith("https://"):
                 raise ConfigError("APP_BASE_URL must be an https:// URL in production")
+            if self.smtp_from.endswith("@localhost"):
+                raise ConfigError("APP_SMTP_FROM must be a real sender address in production (verification e-mails would be rejected)")
 
     @property
     def sync_database_url(self) -> str:
@@ -64,6 +66,8 @@ class CoreSettings:
         if missing:
             raise ConfigError(f"missing required environment variables: {missing}")
         env = os.getenv("APP_ENV", "development")
+        if env == "production" and not os.getenv("APP_SMTP_HOST"):
+            raise ConfigError("APP_SMTP_HOST must be set in production: accounts cannot be verified without e-mail")
         return cls(
             database_url=os.environ["APP_DATABASE_URL"],
             secret_key=os.environ["APP_SECRET_KEY"],

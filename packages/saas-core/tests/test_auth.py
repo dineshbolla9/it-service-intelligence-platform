@@ -137,6 +137,19 @@ def test_settings_reject_weak_or_insecure_configuration(database_url):
         make_settings(database_url, environment="production", cookie_secure=True)
     with pytest.raises(ConfigError, match="psycopg"):
         CoreSettings(database_url="sqlite:///x.db", secret_key="t" * 40, app_base_url="http://x")
+    with pytest.raises(ConfigError, match="SMTP_FROM"):
+        make_settings(database_url, environment="production", cookie_secure=True, app_base_url="https://x.example")
+    ok = make_settings(database_url, environment="production", cookie_secure=True, app_base_url="https://x.example", smtp_from="no-reply@x.example")
+    assert ok.environment == "production"
+
+
+def test_production_requires_an_smtp_host(monkeypatch):
+    monkeypatch.setenv("APP_DATABASE_URL", "postgresql+psycopg://u:p@h/db")
+    monkeypatch.setenv("APP_SECRET_KEY", "t" * 40)
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("APP_SMTP_HOST", raising=False)
+    with pytest.raises(ConfigError, match="SMTP_HOST"):
+        CoreSettings.from_env()
 
 
 async def test_unverified_user_cannot_use_org_endpoints(app, core):

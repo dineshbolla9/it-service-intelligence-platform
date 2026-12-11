@@ -33,3 +33,6 @@ logs/
 *.pbix
 dbt/.user.yml
 .qa-accounts.local
+deploy/.env.production
+deploy/.env.rehearsal
+backups/

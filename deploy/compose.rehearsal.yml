@@ -1,0 +1,12 @@
+# Rehearse the production stack on your own machine: https://localhost:8443 with Caddy's local certificate,
+# e-mail caught by MailHog (http://localhost:8027). Never use this override on a real server.
+#   docker compose -f deploy/docker-compose.prod.yml -f deploy/compose.rehearsal.yml --env-file deploy/.env.rehearsal up -d --build
+services:
+  mail:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "127.0.0.1:8028:8025"
+  api:
+    environment:
+      APP_SMTP_PORT: "1025"
+      APP_SMTP_STARTTLS: "false"
