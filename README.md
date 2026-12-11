@@ -208,4 +208,4 @@ reports/           generated recommendations (insights.md / insights.json)
   unmodified subset (all events of 423 incidents), redistributed under CC BY 4.0 for tests.
 * **Code:** MIT ([LICENSE](LICENSE)).
 
-Author: Dinesh Bolla, MSc Data Science, University of Surrey.
+Author and maintainer: Dinesh Bolla ([@dineshbolla9](https://github.com/dineshbolla9)), MSc Data Science, University of Surrey.
