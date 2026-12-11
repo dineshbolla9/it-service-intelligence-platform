@@ -1,27 +1,30 @@
-MIT License
+# MIT License
 
-Copyright (c) 2026 Dinesh Bolla
+**Copyright © 2026 Dinesh Bolla**
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to use, reproduce, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
-Data: the UCI "Incident management process enriched event log" dataset is NOT
-covered by this licence. It is licensed CC BY 4.0 by its authors (Amaral,
-Fantinato & Peres); see README "Data source and licence". The sample in
-tests/fixtures/ is a subset of that dataset, redistributed under CC BY 4.0.
+
+## Third-Party Data Licensing and Attribution
+
+**Dataset:** Incident management process enriched event log  
+**Original source:** UCI Machine Learning Repository  
+**Original authors:** Amaral, Fantinato and Peres  
+**Dataset licence:** Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+The dataset and any samples derived from it are not covered by the MIT License above. They remain subject to their original CC BY 4.0 licence and attribution requirements.
+
+The sample dataset distributed in `tests/fixtures/` is a subset of the original dataset and is redistributed under CC BY 4.0.
+
+Users must retain appropriate attribution and comply with the applicable third-party dataset licence when using or redistributing the dataset.
+
+For the original dataset source, licence details and attribution information, refer to the project's README.
+
+---
+
+**Licence scope:** The MIT License applies to the original software code and associated documentation created for this project. Third-party datasets, libraries, dependencies and other externally sourced materials retain their respective licences and terms.
