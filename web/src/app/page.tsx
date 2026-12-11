@@ -1,10 +1,11 @@
 import Link from "next/link";
+import Brand from "@/components/Brand";
 
 export default function Home() {
   return (
     <div className="container" style={{ maxWidth: 860 }}>
       <header className="row" style={{ justifyContent: "space-between", margin: "1rem 0 3rem" }}>
-        <strong>IT Service Intelligence</strong>
+        <Brand />
         <span className="row"><Link href="/login">Sign in</Link><Link className="button primary" href="/register">Create account</Link></span>
       </header>
       <h1 style={{ fontSize: "2.1rem" }}>Incident analytics from your own service-desk exports</h1>
@@ -21,6 +22,9 @@ export default function Home() {
       <p className="muted small" style={{ marginTop: "2rem" }}>
         This is a pre-release product under development. There are no paid plans yet.
       </p>
+      <footer className="footer">Verenta Incident Insight · built and maintained by Dinesh Bolla ·{" "}
+        <a href="https://github.com/dineshbolla9/it-service-intelligence-platform">Source on GitHub</a> · Sample data: UCI incident
+        management event log, CC BY 4.0</footer>
     </div>
   );
 }

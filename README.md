@@ -1,4 +1,4 @@
-# IT Service Intelligence Platform
+# IT Service Intelligence Platform (Verenta Incident Insight)
 
 An end-to-end analytics pipeline for IT service-desk incident data: validated and incremental
 ingestion into DuckDB, tested dbt transformations, a star-schema KPI layer, an interactive

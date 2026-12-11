@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Brand from "./Brand";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api, ApiError, type Me } from "@/lib/api";
@@ -33,7 +34,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <header className="topbar">
-        <Link href="/app" className="brand">IT Service Intelligence</Link>
+        <Brand href="/app" />
         <Link href="/app">Organisations</Link>
         <span className="spacer" />
         <span className="who">{me.email}</span>

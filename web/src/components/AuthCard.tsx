@@ -1,9 +1,9 @@
-import Link from "next/link";
+import Brand from "./Brand";
 
 export default function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="narrow">
-      <p><Link href="/" className="muted">IT Service Intelligence</Link></p>
+      <p className="topbar-plain"><Brand /></p>
       <div className="card">
         <h1>{title}</h1>
         {children}

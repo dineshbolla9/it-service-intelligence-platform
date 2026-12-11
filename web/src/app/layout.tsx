@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "IT Service Intelligence",
+  title: { default: "Verenta Incident Insight", template: "%s · Verenta Incident Insight" },
   description: "Incident analytics from your own service-desk exports.",
 };
 
