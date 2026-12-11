@@ -14,8 +14,7 @@ from saas_core.emailer import Emailer
 from saas_core.settings import CoreSettings
 
 
-def create_app(core_settings: CoreSettings | None = None, svc: ServiceSettings | None = None,
-               emailer: Emailer | None = None) -> FastAPI:
+def create_app(core_settings: CoreSettings | None = None, svc: ServiceSettings | None = None, emailer: Emailer | None = None) -> FastAPI:
     core = Core(core_settings or CoreSettings.from_env(), emailer=emailer)
     svc = svc or ServiceSettings.from_env()
     svc.data_dir.mkdir(parents=True, exist_ok=True)

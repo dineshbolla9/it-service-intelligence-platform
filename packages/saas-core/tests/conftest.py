@@ -17,9 +17,7 @@ from saas_core.db import Base
 from saas_core.emailer import MemoryEmailer
 from saas_core.settings import CoreSettings
 
-ADMIN_URL = os.getenv(
-    "TEST_DATABASE_ADMIN_URL", "postgresql+psycopg://itsi:itsi_dev_only@localhost:55432/postgres"
-)
+ADMIN_URL = os.getenv("TEST_DATABASE_ADMIN_URL", "postgresql+psycopg://itsi:itsi_dev_only@localhost:55432/postgres")
 PASSWORD = "correct horse battery staple"
 
 
@@ -97,7 +95,8 @@ def token_from(outbox, kind: str, to: str) -> str:
 
 async def new_client(app) -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://testserver",
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://testserver",
         headers={"X-CSRF-Protection": "1"},
     )
 

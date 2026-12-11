@@ -9,3 +9,9 @@ logs
 docs/screenshots
 **/__pycache__
 .env
+web/node_modules
+web/.next
+.qa-accounts.local
+**/*.egg-info
+.env.*
+!.env.example

@@ -55,10 +55,9 @@ def has_marts(path) -> bool:
         return False
     with duckdb.connect(str(path), read_only=True) as con:
         return bool(
-            con.execute(
-                "select count(*) from information_schema.tables where table_schema = 'marts' "
-                "and table_name = 'fct_incidents'"
-            ).fetchall()[0][0]
+            con.execute("select count(*) from information_schema.tables where table_schema = 'marts' and table_name = 'fct_incidents'").fetchall()[0][
+                0
+            ]
         )
 
 

@@ -95,10 +95,7 @@ async def test_login_endpoint_is_rate_limited_per_ip(core_factory):
     core = core_factory(auth_rate_limit=5)
     app = core.create_app("t", routers=[])
     client = await new_client(app)
-    codes = [
-        (await client.post("/api/auth/login", data={"username": "x@example.com", "password": "nope nope nope"})).status_code
-        for _ in range(7)
-    ]
+    codes = [(await client.post("/api/auth/login", data={"username": "x@example.com", "password": "nope nope nope"})).status_code for _ in range(7)]
     assert codes[:5] == [400] * 5
     assert codes[5:] == [429, 429]
 

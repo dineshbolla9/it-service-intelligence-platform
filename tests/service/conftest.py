@@ -53,14 +53,24 @@ def database_url():
 
 @pytest.fixture
 def svc(tmp_path) -> ServiceSettings:
-    return ServiceSettings(data_dir=tmp_path / "tenants", max_upload_mb=1, run_worker=False,
-                           sample_dataset_path=ROOT / "tests" / "fixtures" / "sample_incident_events.csv")
+    return ServiceSettings(
+        data_dir=tmp_path / "tenants",
+        max_upload_mb=1,
+        run_worker=False,
+        sample_dataset_path=ROOT / "tests" / "fixtures" / "sample_incident_events.csv",
+    )
 
 
 @pytest.fixture
 def app(database_url, svc):
-    settings = CoreSettings(database_url=database_url, secret_key="t" * 40, app_base_url="http://testserver",
-                            environment="test", cookie_secure=False, auth_rate_limit=1000)
+    settings = CoreSettings(
+        database_url=database_url,
+        secret_key="t" * 40,
+        app_base_url="http://testserver",
+        environment="test",
+        cookie_secure=False,
+        auth_rate_limit=1000,
+    )
     application = create_app(settings, svc, emailer=MemoryEmailer())
     yield application
     eng = create_engine(database_url)
@@ -97,8 +107,7 @@ def token_from(outbox, kind: str, to: str) -> str:
 
 
 def client_for(app) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver",
-                             headers={"X-CSRF-Protection": "1"})
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver", headers={"X-CSRF-Protection": "1"})
 
 
 async def signup(app, email: str) -> Account:
@@ -106,8 +115,7 @@ async def signup(app, email: str) -> Account:
     r = await client.post("/api/auth/register", json={"email": email, "password": PASSWORD, "full_name": "T"})
     assert r.status_code == 201, r.text
     outbox = app.state.core.emailer.outbox
-    assert (await client.post("/api/auth/verify", json={"token": token_from(outbox, "/verify?token=", email)})
-            ).status_code == 200
+    assert (await client.post("/api/auth/verify", json={"token": token_from(outbox, "/verify?token=", email)})).status_code == 200
     assert (await client.post("/api/auth/login", data={"username": email, "password": PASSWORD})).status_code == 204
     return Account(client, email, r.json()["id"])
 

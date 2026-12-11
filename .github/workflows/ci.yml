@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, commercial]
   pull_request:
 
 permissions:
@@ -11,6 +11,18 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: itsi
+          POSTGRES_PASSWORD: ci_only_not_secret
+          POSTGRES_DB: itsi
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U itsi" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_ADMIN_URL: postgresql+psycopg://itsi:ci_only_not_secret@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,13 +33,20 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt -e .
+          pip install -r requirements-dev.txt -r requirements-service.txt -e .
       - name: Lint
         run: |
           ruff check .
           ruff format --check .
-      - name: Tests (ingestion, dbt models + SQL tests, reconciliation, dashboard)
-        run: pytest
+      - name: Tests (ingestion, dbt, mapping, web service API, tenant isolation, auth)
+        run: pytest tests packages/saas-core/tests
+      - name: Migrations apply, match the models and roll back
+        env:
+          APP_DATABASE_URL: postgresql+psycopg://itsi:ci_only_not_secret@localhost:5432/itsi
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
       - name: dbt build on committed sample
         env:
           ITSI_DB_PATH: ${{ runner.temp }}/ci.duckdb
@@ -36,12 +55,34 @@ jobs:
           itsi ingest tests/fixtures/sample_incident_events.csv
           itsi transform
       - name: Dependency vulnerability audit
-        run: pip-audit -r requirements.txt
+        run: pip-audit --skip-editable
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - name: Dependency vulnerability audit
+        run: npm audit --omit=dev --audit-level=high
 
   docker:
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, web]
     steps:
       - uses: actions/checkout@v4
-      - name: Build image
-        run: docker build -t it-service-intelligence:ci .
+      - name: Build images
+        run: |
+          docker build -t it-service-intelligence:ci .
+          docker build -f docker/Dockerfile.service -t it-service-intelligence-api:ci .
+          docker build -t it-service-intelligence-web:ci web

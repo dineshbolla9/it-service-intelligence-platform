@@ -113,19 +113,39 @@ class MappingProfile(BaseModel):
 # ---- suggestion ---------------------------------------------------------------------------------
 
 SYNONYMS: dict[str, list[str]] = {
-    "incident_id": ["number", "incident id", "incident number", "ticket id", "ticket number", "ticket",
-                    "issue key", "key", "case number", "id", "request id"],
-    "opened_at": ["opened at", "opened", "created", "created at", "created date", "date created", "open date",
-                  "sys created at", "submit date", "reported date", "logged date"],
+    "incident_id": [
+        "number",
+        "incident id",
+        "incident number",
+        "ticket id",
+        "ticket number",
+        "ticket",
+        "issue key",
+        "key",
+        "case number",
+        "id",
+        "request id",
+    ],
+    "opened_at": [
+        "opened at",
+        "opened",
+        "created",
+        "created at",
+        "created date",
+        "date created",
+        "open date",
+        "sys created at",
+        "submit date",
+        "reported date",
+        "logged date",
+    ],
     "resolved_at": ["resolved at", "resolved", "resolution date", "resolved date", "solved at", "date resolved"],
     "closed_at": ["closed at", "closed", "closed date", "date closed", "close date"],
-    "first_response_at": ["first response at", "first response", "first responded at", "responded at",
-                          "first response date"],
+    "first_response_at": ["first response at", "first response", "first responded at", "responded at", "first response date"],
     "updated_at": ["updated at", "updated", "sys updated at", "last updated", "modified", "last modified"],
     "priority": ["priority", "severity", "priority level"],
     "state": ["state", "status", "incident state", "ticket status"],
-    "assignment_group": ["assignment group", "group", "team", "queue", "assigned group", "support group",
-                         "resolver group"],
+    "assignment_group": ["assignment group", "group", "team", "queue", "assigned group", "support group", "resolver group"],
     "assigned_to": ["assigned to", "assignee", "agent", "owner", "technician"],
     "category": ["category", "type", "incident type", "issue type"],
     "subcategory": ["subcategory", "sub category", "item"],
@@ -226,9 +246,7 @@ def suggest_mapping(df: pd.DataFrame, max_distinct: int = 50) -> Suggestion:
 
     priority_values = {v: p for v in distinct("priority") if (p := suggest_priority(v)) is not None}
     state_values = {v: s for v in distinct("state") if (s := suggest_state(v)) is not None}
-    fmt, share, ambiguous = (
-        _best_timestamp_format(df[columns["opened_at"]]) if "opened_at" in columns else ("ISO8601", 0.0, False)
-    )
+    fmt, share, ambiguous = _best_timestamp_format(df[columns["opened_at"]]) if "opened_at" in columns else ("ISO8601", 0.0, False)
     return Suggestion(
         profile_draft={
             "columns": columns,
@@ -250,9 +268,24 @@ def suggest_mapping(df: pd.DataFrame, max_distinct: int = 50) -> Suggestion:
 # ---- application --------------------------------------------------------------------------------
 
 CANONICAL_COLUMNS = [
-    "incident_id", "state", "opened_at", "resolved_at", "closed_at", "first_response_at", "updated_at",
-    "priority_code", "priority_label", "assignment_group", "assigned_to", "category", "subcategory",
-    "contact_type", "closed_code", "reassignment_count", "reopen_count", "sla_met",
+    "incident_id",
+    "state",
+    "opened_at",
+    "resolved_at",
+    "closed_at",
+    "first_response_at",
+    "updated_at",
+    "priority_code",
+    "priority_label",
+    "assignment_group",
+    "assigned_to",
+    "category",
+    "subcategory",
+    "contact_type",
+    "closed_code",
+    "reassignment_count",
+    "reopen_count",
+    "sla_met",
 ]
 
 
@@ -314,15 +347,22 @@ def apply_mapping(raw: pd.DataFrame, profile: MappingProfile) -> tuple[pd.DataFr
     flag(s.notna() & b.isna(), "sla_met: not a recognised yes/no value")
     out["sla_met"] = b.astype("boolean")
 
-    flag(out["resolved_at"].notna() & out["opened_at"].notna() & (out["resolved_at"] < out["opened_at"]),
-         "resolved_at before opened_at")
-    flag(out["closed_at"].notna() & out["opened_at"].notna() & (out["closed_at"] < out["opened_at"]),
-         "closed_at before opened_at")
+    flag(out["resolved_at"].notna() & out["opened_at"].notna() & (out["resolved_at"] < out["opened_at"]), "resolved_at before opened_at")
+    flag(out["closed_at"].notna() & out["opened_at"].notna() & (out["closed_at"] < out["opened_at"]), "closed_at before opened_at")
     dup = out["incident_id"].notna() & out["incident_id"].duplicated(keep=False)
     flag(dup, "incident_id: appears more than once in this file")
 
-    for col in ("incident_id", "state", "priority_label", "assignment_group", "assigned_to", "category",
-                "subcategory", "contact_type", "closed_code"):
+    for col in (
+        "incident_id",
+        "state",
+        "priority_label",
+        "assignment_group",
+        "assigned_to",
+        "category",
+        "subcategory",
+        "contact_type",
+        "closed_code",
+    ):
         out[col] = out[col].astype(object).where(out[col].notna(), None)
 
     issues = pd.Series([sorted(set(problems.get(i, []))) for i in raw.index], index=raw.index, dtype=object)

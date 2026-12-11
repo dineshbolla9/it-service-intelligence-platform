@@ -65,9 +65,7 @@ class Core:
         parts = raw.split("_", 2)
         if len(parts) != 3 or parts[0] != API_KEY_PREFIX:
             return None
-        key = (
-            await session.execute(select(ApiKey).where(ApiKey.prefix == parts[1], ApiKey.revoked_at.is_(None)))
-        ).scalar_one_or_none()
+        key = (await session.execute(select(ApiKey).where(ApiKey.prefix == parts[1], ApiKey.revoked_at.is_(None)))).scalar_one_or_none()
         if key is None or not hmac.compare_digest(key.key_hash, hash_secret(raw)):
             return None
         now = datetime.now(UTC)
@@ -97,9 +95,7 @@ class Core:
                 principal = f"key:{key.id}"
             elif user is not None:
                 membership = (
-                    await session.execute(
-                        select(Membership).where(Membership.org_id == org_id, Membership.user_id == user.id)
-                    )
+                    await session.execute(select(Membership).where(Membership.org_id == org_id, Membership.user_id == user.id))
                 ).scalar_one_or_none()
                 if membership is None:
                     raise not_found()
@@ -108,9 +104,7 @@ class Core:
             else:
                 raise HTTPException(status_code=401, detail="Not authenticated")
 
-            wait = core.limiter.hit(
-                f"api:{principal}", core.settings.api_rate_limit, core.settings.rate_limit_window_seconds
-            )
+            wait = core.limiter.hit(f"api:{principal}", core.settings.api_rate_limit, core.settings.rate_limit_window_seconds)
             if wait:
                 raise HTTPException(status_code=429, detail="Too many requests", headers={"Retry-After": "60"})
             if not ctx.can(permission):

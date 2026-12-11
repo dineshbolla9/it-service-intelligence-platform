@@ -41,8 +41,9 @@ async def new_ws(acc, org, fmt="snapshot") -> str:
 
 
 async def upload(acc, org, ws, data: bytes | None = None, name="jira_export.csv"):
-    return await acc.client.post(f"/api/orgs/{org}/workspaces/{ws}/uploads",
-                                 files={"file": (name, data if data is not None else export_bytes(), "text/csv")})
+    return await acc.client.post(
+        f"/api/orgs/{org}/workspaces/{ws}/uploads", files={"file": (name, data if data is not None else export_bytes(), "text/csv")}
+    )
 
 
 def confirm(draft: dict) -> dict:
@@ -119,8 +120,7 @@ async def test_full_customer_flow(alice, work, app):
     assert (await alice.client.get(f"{base}/export/users.csv")).status_code == 404
 
     actions = [e["action"] for e in (await alice.client.get(f"/api/orgs/{org}/audit")).json()]
-    for a in ("workspace.created", "upload.created", "workspace.mapping_set", "upload.process_requested",
-              "export.downloaded"):
+    for a in ("workspace.created", "upload.created", "workspace.mapping_set", "upload.process_requested", "export.downloaded"):
         assert a in actions
 
 
@@ -139,8 +139,7 @@ async def test_reupload_of_same_file_is_skipped_and_newer_export_updates(alice, 
     assert (await alice.client.post(f"{base}/uploads/{r.json()['upload']['id']}/process")).status_code == 202
     work()
     assert (await alice.client.get(f"{base}/uploads")).json()[0]["status"] == "skipped"
-    newer = export_bytes([["SUP-3", "04/02/2026 08:30", "04/02/2026 20:30", "P3 - Medium", "Resolved", "Desktop",
-                           "di", "yes"]])
+    newer = export_bytes([["SUP-3", "04/02/2026 08:30", "04/02/2026 20:30", "P3 - Medium", "Resolved", "Desktop", "di", "yes"]])
     r = await upload(alice, org, ws, newer, "export_2.csv")
     await alice.client.post(f"{base}/uploads/{r.json()['upload']['id']}/process")
     work()
@@ -180,10 +179,17 @@ async def test_cross_tenant_access_is_not_found(alice, bob, work):
     org, ws, up, base = await loaded_workspace(alice, work)
     bob_org = await new_org(bob, "Bob Ltd")
     probes = [
-        ("get", base), ("patch", base), ("delete", base), ("get", f"{base}/uploads"),
-        ("get", f"{base}/uploads/{up}/suggestion"), ("post", f"{base}/uploads/{up}/process"),
-        ("get", f"{base}/jobs"), ("get", f"{base}/analytics/kpis"), ("get", f"{base}/quarantine"),
-        ("get", f"{base}/export/fct_incidents.csv"), ("get", f"/api/orgs/{org}/workspaces"),
+        ("get", base),
+        ("patch", base),
+        ("delete", base),
+        ("get", f"{base}/uploads"),
+        ("get", f"{base}/uploads/{up}/suggestion"),
+        ("post", f"{base}/uploads/{up}/process"),
+        ("get", f"{base}/jobs"),
+        ("get", f"{base}/analytics/kpis"),
+        ("get", f"{base}/quarantine"),
+        ("get", f"{base}/export/fct_incidents.csv"),
+        ("get", f"/api/orgs/{org}/workspaces"),
     ]
     for method, path in probes:
         kwargs = {"json": {}} if method in {"patch"} else {}
@@ -193,8 +199,7 @@ async def test_cross_tenant_access_is_not_found(alice, bob, work):
     other = f"/api/orgs/{bob_org}/workspaces/{ws}"
     for path in (other, f"{other}/analytics/kpis", f"{other}/uploads", f"{other}/uploads/{up}/suggestion"):
         assert (await bob.client.get(path)).status_code == 404, path
-    r = await bob.client.post(f"/api/orgs/{bob_org}/workspaces/{ws}/uploads",
-                              files={"file": ("x.csv", export_bytes(), "text/csv")})
+    r = await bob.client.post(f"/api/orgs/{bob_org}/workspaces/{ws}/uploads", files={"file": ("x.csv", export_bytes(), "text/csv")})
     assert r.status_code == 404
 
 
@@ -243,8 +248,7 @@ async def test_upload_validation(alice, svc):
 
 
 async def test_csv_export_neutralises_formulas(alice, work):
-    rows = [["=HYPERLINK(\"http://x\")", "03/02/2026 09:00", "03/02/2026 11:00", "P1 - Critical", "Closed",
-             "+cmd", "ana", "yes"]]
+    rows = [['=HYPERLINK("http://x")', "03/02/2026 09:00", "03/02/2026 11:00", "P1 - Critical", "Closed", "+cmd", "ana", "yes"]]
     org = await new_org(alice)
     ws = await new_ws(alice, org)
     base = f"/api/orgs/{org}/workspaces/{ws}"

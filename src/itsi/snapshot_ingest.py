@@ -102,7 +102,10 @@ def read_table_file(path: Path, timestamp_format: str = "ISO8601") -> pd.DataFra
 
 
 def ingest_snapshot_file(
-    con: duckdb.DuckDBPyConnection, path: Path, profile: MappingProfile, force: bool = False,
+    con: duckdb.DuckDBPyConnection,
+    path: Path,
+    profile: MappingProfile,
+    force: bool = False,
     display_name: str | None = None,
 ) -> LoadResult:
     path = Path(path)

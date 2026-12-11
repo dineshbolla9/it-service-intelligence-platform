@@ -144,19 +144,14 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
         return WorkspaceFiles(svc.data_dir, ws.org_id, ws.id)
 
     async def get_ws(session: AsyncSession, ctx: OrgContext, ws_id: uuid.UUID) -> Workspace:
-        ws = (
-            await session.execute(select(Workspace).where(Workspace.id == ws_id, Workspace.org_id == ctx.org_id))
-        ).scalar_one_or_none()
+        ws = (await session.execute(select(Workspace).where(Workspace.id == ws_id, Workspace.org_id == ctx.org_id))).scalar_one_or_none()
         if ws is None:
             raise HTTPException(404, "Not found")
         return ws
 
     async def get_upload(session: AsyncSession, ctx: OrgContext, ws: Workspace, upload_id: uuid.UUID) -> Upload:
         up = (
-            await session.execute(
-                select(Upload).where(Upload.id == upload_id, Upload.workspace_id == ws.id,
-                                     Upload.org_id == ctx.org_id)
-            )
+            await session.execute(select(Upload).where(Upload.id == upload_id, Upload.workspace_id == ws.id, Upload.org_id == ctx.org_id))
         ).scalar_one_or_none()
         if up is None:
             raise HTTPException(404, "Not found")
@@ -164,19 +159,25 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
 
     def ws_out(ws: Workspace) -> WorkspaceOut:
         return WorkspaceOut(
-            id=ws.id, name=ws.name, source_format=ws.source_format, mapping=ws.mapping, sla_mode=ws.sla_mode,
-            sla_targets_hours=ws.sla_targets_hours or {}, retention_days=ws.retention_days, is_sample=ws.is_sample,
-            attribution=UCI_ATTRIBUTION if ws.is_sample else None, created_at=ws.created_at,
-            last_refreshed_at=ws.last_refreshed_at, has_data=files_for(ws).warehouse.exists(),
+            id=ws.id,
+            name=ws.name,
+            source_format=ws.source_format,
+            mapping=ws.mapping,
+            sla_mode=ws.sla_mode,
+            sla_targets_hours=ws.sla_targets_hours or {},
+            retention_days=ws.retention_days,
+            is_sample=ws.is_sample,
+            attribution=UCI_ATTRIBUTION if ws.is_sample else None,
+            created_at=ws.created_at,
+            last_refreshed_at=ws.last_refreshed_at,
+            has_data=files_for(ws).warehouse.exists(),
         )
 
     def up_out(u: Upload) -> UploadOut:
         return UploadOut(**{f: getattr(u, f) for f in UploadOut.model_fields})
 
-    async def enqueue(session: AsyncSession, ctx: OrgContext, ws: Workspace, kind: str,
-                      upload: Upload | None = None) -> Job:
-        job = Job(org_id=ctx.org_id, workspace_id=ws.id, kind=kind, upload_id=upload.id if upload else None,
-                  requested_by=ctx.user_id)
+    async def enqueue(session: AsyncSession, ctx: OrgContext, ws: Workspace, kind: str, upload: Upload | None = None) -> Job:
+        job = Job(org_id=ctx.org_id, workspace_id=ws.id, kind=kind, upload_id=upload.id if upload else None, requested_by=ctx.user_id)
         session.add(job)
         if upload is not None:
             upload.status = "queued"
@@ -185,45 +186,57 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
     # ---- workspaces ---------------------------------------------------------------------------
 
     @r.post("", response_model=WorkspaceOut, status_code=201)
-    async def create_ws(body: WorkspaceIn, request: Request, ctx: OrgContext = ctx_dep("workspace:manage"),
-                        session: AsyncSession = session_dep):
-        ws = Workspace(org_id=ctx.org_id, name=body.name.strip(), source_format=body.source_format,
-                       created_by=ctx.user_id, sla_targets_hours={},
-                       sla_mode="source")
+    async def create_ws(body: WorkspaceIn, request: Request, ctx: OrgContext = ctx_dep("workspace:manage"), session: AsyncSession = session_dep):
+        ws = Workspace(
+            org_id=ctx.org_id,
+            name=body.name.strip(),
+            source_format=body.source_format,
+            created_by=ctx.user_id,
+            sla_targets_hours={},
+            sla_mode="source",
+        )
         session.add(ws)
         await session.flush()
-        audit(session, "workspace.created", **_act(ctx), target_type="workspace", target_id=ws.id,
-              details={"name": ws.name, "source_format": ws.source_format}, ip=request_ip(request))
+        audit(
+            session,
+            "workspace.created",
+            **_act(ctx),
+            target_type="workspace",
+            target_id=ws.id,
+            details={"name": ws.name, "source_format": ws.source_format},
+            ip=request_ip(request),
+        )
         await session.commit()
         return ws_out(ws)
 
     @r.post("/sample", response_model=WorkspaceOut, status_code=201)
-    async def create_sample(request: Request, ctx: OrgContext = ctx_dep("workspace:manage"),
-                            session: AsyncSession = session_dep):
+    async def create_sample(request: Request, ctx: OrgContext = ctx_dep("workspace:manage"), session: AsyncSession = session_dep):
         """Optional sample workspace from the public UCI dataset, if this server has a copy."""
         src = svc.sample_dataset_path
         if src is None or not src.exists():
             raise HTTPException(409, "No sample dataset is installed on this server")
-        ws = Workspace(org_id=ctx.org_id, name="Sample: UCI incident event log", source_format="event_log",
-                       is_sample=True, created_by=ctx.user_id, sla_targets_hours={}, sla_mode="source")
+        ws = Workspace(
+            org_id=ctx.org_id,
+            name="Sample: UCI incident event log",
+            source_format="event_log",
+            is_sample=True,
+            created_by=ctx.user_id,
+            sla_targets_hours={},
+            sla_mode="source",
+        )
         session.add(ws)
         await session.flush()
         up = await _store(ws, ctx, src.name, src.open("rb"))
         session.add(up)
         await session.flush()
         await enqueue(session, ctx, ws, "process_upload", up)
-        audit(session, "workspace.sample_created", **_act(ctx), target_type="workspace", target_id=ws.id,
-              ip=request_ip(request))
+        audit(session, "workspace.sample_created", **_act(ctx), target_type="workspace", target_id=ws.id, ip=request_ip(request))
         await session.commit()
         return ws_out(ws)
 
     @r.get("", response_model=list[WorkspaceOut])
     async def list_ws(ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
-        rows = (
-            await session.execute(
-                select(Workspace).where(Workspace.org_id == ctx.org_id).order_by(Workspace.created_at)
-            )
-        ).scalars()
+        rows = (await session.execute(select(Workspace).where(Workspace.org_id == ctx.org_id).order_by(Workspace.created_at))).scalars()
         return [ws_out(w) for w in rows]
 
     @r.get("/{ws_id}", response_model=WorkspaceOut)
@@ -231,8 +244,9 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
         return ws_out(await get_ws(session, ctx, ws_id))
 
     @r.patch("/{ws_id}", response_model=WorkspaceOut)
-    async def update_ws(ws_id: uuid.UUID, body: WorkspacePatch, request: Request,
-                        ctx: OrgContext = ctx_dep("workspace:manage"), session: AsyncSession = session_dep):
+    async def update_ws(
+        ws_id: uuid.UUID, body: WorkspacePatch, request: Request, ctx: OrgContext = ctx_dep("workspace:manage"), session: AsyncSession = session_dep
+    ):
         ws = await get_ws(session, ctx, ws_id)
         changes = {}
         if body.name is not None:
@@ -255,23 +269,18 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
             raise HTTPException(422, "Event-log workspaces use the SLA flag recorded in the source system")
         if sla_changed and files_for(ws).warehouse.exists():
             await enqueue(session, ctx, ws, "rebuild")
-        audit(session, "workspace.updated", **_act(ctx), target_type="workspace", target_id=ws.id,
-              details=changes, ip=request_ip(request))
+        audit(session, "workspace.updated", **_act(ctx), target_type="workspace", target_id=ws.id, details=changes, ip=request_ip(request))
         await session.commit()
         return ws_out(ws)
 
     @r.delete("/{ws_id}", status_code=204)
-    async def delete_ws(ws_id: uuid.UUID, request: Request, ctx: OrgContext = ctx_dep("workspace:manage"),
-                        session: AsyncSession = session_dep):
+    async def delete_ws(ws_id: uuid.UUID, request: Request, ctx: OrgContext = ctx_dep("workspace:manage"), session: AsyncSession = session_dep):
         ws = await get_ws(session, ctx, ws_id)
-        running = (
-            await session.execute(select(Job).where(Job.workspace_id == ws.id, Job.status == "running"))
-        ).first()
+        running = (await session.execute(select(Job).where(Job.workspace_id == ws.id, Job.status == "running"))).first()
         if running:
             raise HTTPException(409, "A refresh is running for this workspace; try again when it finishes")
         await run_in_threadpool(files_for(ws).purge)
-        audit(session, "workspace.deleted", **_act(ctx), target_type="workspace", target_id=ws.id,
-              details={"name": ws.name}, ip=request_ip(request))
+        audit(session, "workspace.deleted", **_act(ctx), target_type="workspace", target_id=ws.id, details={"name": ws.name}, ip=request_ip(request))
         await session.delete(ws)
         await session.commit()
         return Response(status_code=204)
@@ -308,12 +317,21 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
             target.unlink(missing_ok=True)
             raise HTTPException(422, "The file is empty")
         target.chmod(0o440)  # originals are immutable
-        return Upload(id=upload_id, org_id=ctx.org_id, workspace_id=ws.id, filename=name, stored_name=stored,
-                      sha256=digest.hexdigest(), size_bytes=size, uploaded_by=ctx.user_id)
+        return Upload(
+            id=upload_id,
+            org_id=ctx.org_id,
+            workspace_id=ws.id,
+            filename=name,
+            stored_name=stored,
+            sha256=digest.hexdigest(),
+            size_bytes=size,
+            uploaded_by=ctx.user_id,
+        )
 
     @r.post("/{ws_id}/uploads", status_code=201)
-    async def upload(ws_id: uuid.UUID, request: Request, file: UploadFile = File(...),
-                     ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep):
+    async def upload(
+        ws_id: uuid.UUID, request: Request, file: UploadFile = File(...), ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep
+    ):
         ws = await get_ws(session, ctx, ws_id)
         up = await _store(ws, ctx, file.filename, file)
         suggestion = None
@@ -325,21 +343,23 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
                 raise HTTPException(422, f"The file could not be read as a table: {type(exc).__name__}") from exc
             suggestion = suggest_mapping(df).model_dump()
         session.add(up)
-        audit(session, "upload.created", **_act(ctx), target_type="upload", target_id=up.id,
-              details={"workspace_id": str(ws.id), "filename": up.filename, "sha256": up.sha256,
-                       "size_bytes": up.size_bytes}, ip=request_ip(request))
+        audit(
+            session,
+            "upload.created",
+            **_act(ctx),
+            target_type="upload",
+            target_id=up.id,
+            details={"workspace_id": str(ws.id), "filename": up.filename, "sha256": up.sha256, "size_bytes": up.size_bytes},
+            ip=request_ip(request),
+        )
         await session.commit()
         return {"upload": up_out(up).model_dump(mode="json"), "suggestion": suggestion}
 
     @r.get("/{ws_id}/uploads", response_model=list[UploadOut])
-    async def list_uploads(ws_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:read"),
-                           session: AsyncSession = session_dep):
+    async def list_uploads(ws_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
         ws = await get_ws(session, ctx, ws_id)
         rows = (
-            await session.execute(
-                select(Upload).where(Upload.workspace_id == ws.id, Upload.org_id == ctx.org_id)
-                .order_by(Upload.created_at.desc())
-            )
+            await session.execute(select(Upload).where(Upload.workspace_id == ws.id, Upload.org_id == ctx.org_id).order_by(Upload.created_at.desc()))
         ).scalars()
         return [up_out(u) for u in rows]
 
@@ -349,8 +369,7 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
         return read_table_file(files_for(ws).upload_path(up.stored_name), fmt)
 
     @r.get("/{ws_id}/uploads/{upload_id}/suggestion")
-    async def suggestion(ws_id: uuid.UUID, upload_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:write"),
-                         session: AsyncSession = session_dep):
+    async def suggestion(ws_id: uuid.UUID, upload_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep):
         ws = await get_ws(session, ctx, ws_id)
         up = await get_upload(session, ctx, ws, upload_id)
         if ws.source_format != "snapshot":
@@ -359,8 +378,9 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
         return suggest_mapping(df).model_dump()
 
     @r.post("/{ws_id}/uploads/{upload_id}/preview")
-    async def preview(ws_id: uuid.UUID, upload_id: uuid.UUID, profile: MappingProfile,
-                      ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep):
+    async def preview(
+        ws_id: uuid.UUID, upload_id: uuid.UUID, profile: MappingProfile, ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep
+    ):
         """Dry run: apply a mapping to an upload without loading anything."""
         ws = await get_ws(session, ctx, ws_id)
         up = await get_upload(session, ctx, ws, upload_id)
@@ -380,30 +400,37 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
                 "rows_valid": int((~bad).sum()),
                 "rows_quarantined": int(bad.sum()),
                 "reason_counts": reasons.str.split(" \\(").str[0].value_counts().to_dict() if len(reasons) else {},
-                "sample_issues": [
-                    {"row": int(i) + 2, "reasons": issues[i]} for i in issues[bad].index[:20]
-                ],
+                "sample_issues": [{"row": int(i) + 2, "reasons": issues[i]} for i in issues[bad].index[:20]],
                 "sample_valid": frame(typed[~bad].head(5)),
             }
 
         return await run_in_threadpool(run)
 
     @r.put("/{ws_id}/mapping", response_model=WorkspaceOut)
-    async def set_mapping(ws_id: uuid.UUID, profile: MappingProfile, request: Request,
-                          ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep):
+    async def set_mapping(
+        ws_id: uuid.UUID, profile: MappingProfile, request: Request, ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep
+    ):
         ws = await get_ws(session, ctx, ws_id)
         if ws.source_format != "snapshot":
             raise HTTPException(422, "Event-log workspaces use the fixed ServiceNow audit-log contract")
         before = ws.mapping
         ws.mapping = profile.model_dump()
-        audit(session, "workspace.mapping_set", **_act(ctx), target_type="workspace", target_id=ws.id,
-              details={"previous": before, "new": ws.mapping}, ip=request_ip(request))
+        audit(
+            session,
+            "workspace.mapping_set",
+            **_act(ctx),
+            target_type="workspace",
+            target_id=ws.id,
+            details={"previous": before, "new": ws.mapping},
+            ip=request_ip(request),
+        )
         await session.commit()
         return ws_out(ws)
 
     @r.post("/{ws_id}/uploads/{upload_id}/process", response_model=JobOut, status_code=202)
-    async def process(ws_id: uuid.UUID, upload_id: uuid.UUID, request: Request,
-                      ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep):
+    async def process(
+        ws_id: uuid.UUID, upload_id: uuid.UUID, request: Request, ctx: OrgContext = ctx_dep("data:write"), session: AsyncSession = session_dep
+    ):
         ws = await get_ws(session, ctx, ws_id)
         up = await get_upload(session, ctx, ws, upload_id)
         if ws.source_format == "snapshot" and not ws.mapping:
@@ -414,20 +441,23 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
             raise HTTPException(410, "The original file was deleted under the retention policy")
         job = await enqueue(session, ctx, ws, "process_upload", up)
         await session.flush()
-        audit(session, "upload.process_requested", **_act(ctx), target_type="upload", target_id=up.id,
-              details={"job_id": str(job.id)}, ip=request_ip(request))
+        audit(
+            session,
+            "upload.process_requested",
+            **_act(ctx),
+            target_type="upload",
+            target_id=up.id,
+            details={"job_id": str(job.id)},
+            ip=request_ip(request),
+        )
         await session.commit()
         return JobOut(**{f: getattr(job, f) for f in JobOut.model_fields})
 
     @r.get("/{ws_id}/jobs", response_model=list[JobOut])
-    async def list_jobs(ws_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:read"),
-                        session: AsyncSession = session_dep):
+    async def list_jobs(ws_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
         ws = await get_ws(session, ctx, ws_id)
         rows = (
-            await session.execute(
-                select(Job).where(Job.workspace_id == ws.id, Job.org_id == ctx.org_id)
-                .order_by(Job.created_at.desc()).limit(50)
-            )
+            await session.execute(select(Job).where(Job.workspace_id == ws.id, Job.org_id == ctx.org_id).order_by(Job.created_at.desc()).limit(50))
         ).scalars()
         return [JobOut(**{f: getattr(j, f) for f in JobOut.model_fields}) for j in rows]
 
@@ -441,15 +471,19 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
         return ws, str(path)
 
     def filters(
-        start: date | None = Query(None), end: date | None = Query(None),
-        priority: list[str] = Query(default=[]), category: list[str] = Query(default=[]),
-        team: list[str] = Query(default=[]), channel: list[str] = Query(default=[]),
+        start: date | None = Query(None),
+        end: date | None = Query(None),
+        priority: list[str] = Query(default=[]),
+        category: list[str] = Query(default=[]),
+        team: list[str] = Query(default=[]),
+        channel: list[str] = Query(default=[]),
     ) -> dd.Filters:
         for values in (priority, category, team, channel):
             if len(values) > 200:
                 raise HTTPException(422, "Too many filter values")
-        return dd.Filters(start=start, end=end, priorities=tuple(priority), categories=tuple(category),
-                          groups=tuple(team), contact_types=tuple(channel))
+        return dd.Filters(
+            start=start, end=end, priorities=tuple(priority), categories=tuple(category), groups=tuple(team), contact_types=tuple(channel)
+        )
 
     async def query(path: str, fn):
         def run():
@@ -461,56 +495,69 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
     a = "/{ws_id}/analytics"
 
     @r.get(a + "/filters")
-    async def filter_options(ws_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:read"),
-                             session: AsyncSession = session_dep):
+    async def filter_options(ws_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
         _, path = await warehouse(session, ctx, ws_id)
         opts = await query(path, dd.filter_options)
         lo, hi = opts.pop("date_range")
-        return {**opts, "date_min": _clean(lo), "date_max": _clean(hi)}
+        values = {k: [v for v in vs if v is not None] for k, vs in opts.items()}  # NULL cannot be filtered on
+        return {**values, "date_min": _clean(lo), "date_max": _clean(hi)}
 
     @r.get(a + "/kpis")
-    async def kpis(ws_id: uuid.UUID, f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"),
-                   session: AsyncSession = session_dep):
+    async def kpis(ws_id: uuid.UUID, f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
         _, path = await warehouse(session, ctx, ws_id)
         return {k: _clean(v) for k, v in (await query(path, lambda c: dd.kpis(c, f))).items()}
 
     @r.get(a + "/trend")
-    async def trend(ws_id: uuid.UUID, grain: Literal["week", "month"] = "week",
-                    f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"),
-                    session: AsyncSession = session_dep):
+    async def trend(
+        ws_id: uuid.UUID,
+        grain: Literal["week", "month"] = "week",
+        f: dd.Filters = Depends(filters),
+        ctx: OrgContext = ctx_dep("data:read"),
+        session: AsyncSession = session_dep,
+    ):
         _, path = await warehouse(session, ctx, ws_id)
         return frame(await query(path, lambda c: dd.trend(c, f, grain)))
 
     @r.get(a + "/sla")
-    async def sla(ws_id: uuid.UUID, dimension: Literal["priority_label", "assignment_group", "category",
-                                                         "contact_type"] = "priority_label",
-                  f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"),
-                  session: AsyncSession = session_dep):
+    async def sla(
+        ws_id: uuid.UUID,
+        dimension: Literal["priority_label", "assignment_group", "category", "contact_type"] = "priority_label",
+        f: dd.Filters = Depends(filters),
+        ctx: OrgContext = ctx_dep("data:read"),
+        session: AsyncSession = session_dep,
+    ):
         _, path = await warehouse(session, ctx, ws_id)
         return frame(await query(path, lambda c: dd.sla_by(c, f, dimension)))
 
     @r.get(a + "/resolution")
-    async def resolution(ws_id: uuid.UUID, f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"),
-                         session: AsyncSession = session_dep):
+    async def resolution(
+        ws_id: uuid.UUID, f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep
+    ):
         _, path = await warehouse(session, ctx, ws_id)
         return frame(await query(path, lambda c: dd.resolution_distribution(c, f)))
 
     @r.get(a + "/backlog")
-    async def backlog(ws_id: uuid.UUID, f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"),
-                      session: AsyncSession = session_dep):
+    async def backlog(
+        ws_id: uuid.UUID, f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep
+    ):
         _, path = await warehouse(session, ctx, ws_id)
         return frame(await query(path, lambda c: dd.backlog_daily(c, f)))
 
     @r.get(a + "/priority-category")
-    async def priority_category(ws_id: uuid.UUID, f: dd.Filters = Depends(filters),
-                                ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
+    async def priority_category(
+        ws_id: uuid.UUID, f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep
+    ):
         _, path = await warehouse(session, ctx, ws_id)
         return frame(await query(path, lambda c: dd.priority_category_matrix(c, f)))
 
     @r.get(a + "/teams")
-    async def teams(ws_id: uuid.UUID, min_incidents: int = Query(1, ge=1, le=100000),
-                    f: dd.Filters = Depends(filters), ctx: OrgContext = ctx_dep("data:read"),
-                    session: AsyncSession = session_dep):
+    async def teams(
+        ws_id: uuid.UUID,
+        min_incidents: int = Query(1, ge=1, le=100000),
+        f: dd.Filters = Depends(filters),
+        ctx: OrgContext = ctx_dep("data:read"),
+        session: AsyncSession = session_dep,
+    ):
         _, path = await warehouse(session, ctx, ws_id)
         return frame(await query(path, lambda c: dd.team_table(c, f, min_incidents)))
 
@@ -518,34 +565,50 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
     async def insights(ws_id: uuid.UUID, ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
         ws, path = await warehouse(session, ctx, ws_id)
         if ws.source_format != "event_log":
-            return {"available": False,
-                    "reason": "Recommendations need the full event history (reassignments, first response, "
-                              "awaiting states). They are available for ServiceNow event-log workspaces."}
+            return {
+                "available": False,
+                "reason": "Recommendations need the full event history (reassignments, first response, "
+                "awaiting states). They are available for ServiceNow event-log workspaces.",
+            }
         kpis_, findings, caveats = await query(path, compute_findings)
-        return {"available": True, "kpis": {k: _clean(v) for k, v in kpis_.items()},
-                "findings": [{"title": x.title, "evidence": x.evidence, "recommendation": x.recommendation}
-                             for x in findings],
-                "caveats": caveats}
+        return {
+            "available": True,
+            "kpis": {k: _clean(v) for k, v in kpis_.items()},
+            "findings": [{"title": x.title, "evidence": x.evidence, "recommendation": x.recommendation} for x in findings],
+            "caveats": caveats,
+        }
 
     @r.get("/{ws_id}/quarantine")
-    async def quarantine(ws_id: uuid.UUID, limit: int = Query(100, ge=1, le=1000),
-                         ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
+    async def quarantine(
+        ws_id: uuid.UUID, limit: int = Query(100, ge=1, le=1000), ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep
+    ):
         ws, path = await warehouse(session, ctx, ws_id)
         table = "raw.quarantine_snapshots" if ws.source_format == "snapshot" else "raw.quarantine_events"
-        df = await query(path, lambda c: c.execute(
-            f"select _source_file as file, _source_row as row, reasons, record_json from {table} "  # noqa: S608
-            "order by _loaded_at desc, _source_row limit ?", [limit]).fetchdf())
+        df = await query(
+            path,
+            lambda c: c.execute(
+                f"select _source_file as file, _source_row as row, reasons, record_json from {table} "  # noqa: S608
+                "order by _loaded_at desc, _source_row limit ?",
+                [limit],
+            ).fetchdf(),
+        )
         return frame(df)
 
     @r.get("/{ws_id}/export/{table}.csv")
-    async def export_csv(ws_id: uuid.UUID, table: str, request: Request, ctx: OrgContext = ctx_dep("data:read"),
-                         session: AsyncSession = session_dep):
+    async def export_csv(ws_id: uuid.UUID, table: str, request: Request, ctx: OrgContext = ctx_dep("data:read"), session: AsyncSession = session_dep):
         if table not in MART_TABLES:
             raise HTTPException(404, "Not found")
         ws, path = await warehouse(session, ctx, ws_id)
         df = await query(path, lambda c: c.execute(f"select * from marts.{table}").fetchdf())  # noqa: S608
-        audit(session, "export.downloaded", **_act(ctx), target_type="workspace", target_id=ws.id,
-              details={"table": table, "rows": len(df)}, ip=request_ip(request))
+        audit(
+            session,
+            "export.downloaded",
+            **_act(ctx),
+            target_type="workspace",
+            target_id=ws.id,
+            details={"table": table, "rows": len(df)},
+            ip=request_ip(request),
+        )
         await session.commit()
         buf = io.StringIO()
         # Neutralise spreadsheet formula injection in text cells.
@@ -553,7 +616,8 @@ def build_router(core: Core, svc: ServiceSettings) -> APIRouter:
             df[col] = df[col].map(lambda v: "'" + v if isinstance(v, str) and v[:1] in "=+-@\t\r" else v)
         df.to_csv(buf, index=False, quoting=csv.QUOTE_MINIMAL)
         return StreamingResponse(
-            iter([buf.getvalue()]), media_type="text/csv",
+            iter([buf.getvalue()]),
+            media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="{table}.csv"'},
         )
 

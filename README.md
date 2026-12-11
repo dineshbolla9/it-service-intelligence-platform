@@ -36,6 +36,14 @@ mean.
 | Power BI | Power Query (M) scripts, 23 DAX measures, star-schema relationships, page layout and expected values ([powerbi/](powerbi/README.md)). |
 | Recommendations | `itsi insights` computes three evidence-based recommendations from the marts ([reports/insights.md](reports/insights.md)). |
 
+## Multi-tenant web service (in development)
+
+A commercial web version of this project is being built on the `commercial` branch. Organisations upload
+their own incident exports, confirm a column mapping, and get the same dbt-built analytics, with accounts,
+roles, API keys and an audit log. Its readiness stage is **development**: see
+[docs/saas/SERVICE.md](docs/saas/SERVICE.md) for what works, how to run it and what is not done yet, and
+[docs/saas/SECURITY.md](docs/saas/SECURITY.md) for security controls and known gaps.
+
 ## Architecture
 
 ```mermaid

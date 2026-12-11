@@ -14,6 +14,7 @@ data/raw/
 data/batches/
 data/warehouse/
 data/exports/
+data/tenants/
 *.duckdb
 *.duckdb.wal
 
@@ -31,3 +32,4 @@ logs/
 .vscode/
 *.pbix
 dbt/.user.yml
+.qa-accounts.local
