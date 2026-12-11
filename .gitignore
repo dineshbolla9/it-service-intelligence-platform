@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Data (downloaded or generated – never committed)
+data/raw/
+data/batches/
+data/warehouse/
+data/exports/
+*.duckdb
+*.duckdb.wal
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+logs/
+
+# Local config and tooling
+.env
+.claude/
+.DS_Store
+.idea/
+.vscode/
+*.pbix
+dbt/.user.yml

@@ -1,0 +1,76 @@
+{
+  "kpis": {
+    "total_incidents": 24918,
+    "resolved_incidents": 24918,
+    "open_incidents": 0,
+    "sla_compliance_rate": 0.6342001765791797,
+    "mttr_hours_mean": 177.33570431013666,
+    "mttr_hours_median": 25.75,
+    "first_response_hours_median": 0.35,
+    "reopen_rate": 0.011036198731840436,
+    "reassignment_rate": 0.4562565213901597,
+    "data_as_of": "2017-02-18 15:00:00"
+  },
+  "findings": [
+    {
+      "title": "Improve first-time routing to reduce reassignments",
+      "evidence": [
+        "45.6% of resolved incidents (11,369) were reassigned at least once.",
+        "SLA compliance is 45.6% for reassigned incidents vs 78.4% for incidents resolved by the first group; median resolution time 80.2 h vs 1.3 h.",
+        "SLA compliance falls with every additional reassignment (reassignments: compliance) - 0: 78.4%, 1: 57.1%, 2: 39.9%, 3: 32.9%, 4: 25.2%, 5+: 14.3%.",
+        "Reassigned incidents account for 67.9% of all SLA breaches."
+      ],
+      "recommendation": "Review the routing rules and categorisation at logging time for the categories with the highest reassignment rates, and consider decision-support triage (see the companion ticket-classification project). If reassigned incidents met SLA at the same rate as the rest, up to about 3,730 more incidents would have met SLA - an upper bound, because reassigned incidents are also more complex.",
+      "metrics": {
+        "n_in": 11369.0,
+        "n_out": 13549.0,
+        "sla_in": 0.45580086199313924,
+        "sla_out": 0.783895490442099,
+        "mttr_in": 80.15,
+        "mttr_out": 1.32,
+        "breaches_in": 6187.0,
+        "breaches_total": 9115.0
+      }
+    },
+    {
+      "title": "Manage 'Awaiting' states: reminders, pause rules and closure policy",
+      "evidence": [
+        "5,825 incidents (23.4%) entered an 'Awaiting' state (user info, vendor, problem or evidence).",
+        "Their SLA compliance is 28.7% vs 74.0%, and median resolution time is 187.1 h vs 4.9 h.",
+        "They account for 45.6% of all SLA breaches."
+      ],
+      "recommendation": "Confirm whether the SLA clock pauses while an incident awaits the user; if it does not, SLA reporting penalises the desk for customer delay. Introduce automated reminders and a documented auto-resolve rule for incidents awaiting user information beyond an agreed period.",
+      "metrics": {
+        "n_in": 5825.0,
+        "n_out": 19093.0,
+        "sla_in": 0.2868669527896996,
+        "sla_out": 0.740166553187032,
+        "mttr_in": 187.13,
+        "mttr_out": 4.92,
+        "breaches_in": 4154.0,
+        "breaches_total": 9115.0
+      }
+    },
+    {
+      "title": "Review the Critical/High priority SLA targets and escalation path",
+      "evidence": [
+        "Critical and High incidents (678) met SLA 1.0% of the time vs 65.2% for Moderate/Low.",
+        "By priority - Critical: 270 incidents, 1.9% SLA, median 80.2 h; High: 408 incidents, 0.5% SLA, median 38.2 h; Moderate: 23,466 incidents, 64.5% SLA, median 25.3 h; Low: 774 incidents, 84.1% SLA, median 25.1 h.",
+        "Near-zero compliance at the top priorities suggests targets that are unachievable with the current process, or an SLA definition that is not being measured as intended."
+      ],
+      "recommendation": "Validate how 'made_sla' is calculated for P1/P2 with the ITSM tool owner, then either recalibrate the targets or introduce a dedicated major-incident escalation path with on-call ownership. Track P1/P2 compliance as a separate executive KPI rather than letting the Moderate volume hide it.",
+      "metrics": {
+        "high_priority_incidents": 678,
+        "high_priority_sla": 0.01032448377581121,
+        "other_sla": 0.6516501650165016
+      }
+    }
+  ],
+  "caveats": [
+    "98.1% of incidents were opened between March and May 2016; months outside that window contain only a few incidents and long-running tails, so monthly trends outside it are not representative.",
+    "Every incident in the extract is closed, so the open backlog at the end of the extract is zero by construction; backlog analysis is therefore historical (end-of-day backlog over time).",
+    "1,556 closed incidents had no resolved_at timestamp; closed_at was used instead.",
+    "Categories, groups and people are anonymised in the source (e.g. 'Category 42'), so recommendations are framed at process level.",
+    "Findings are associations in historical data, not causal estimates."
+  ]
+}

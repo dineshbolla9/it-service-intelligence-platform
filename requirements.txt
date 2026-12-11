@@ -1,0 +1,10 @@
+# Runtime dependencies (pinned; tested on Python 3.13, macOS arm64 and Linux x86_64)
+dbt-core==1.11.17          # 1.12+/2.x download a compiled parser at install time; 1.11 is pure Python
+dbt-duckdb==1.10.1
+duckdb==2.0.1
+pandas==3.1.2
+pyarrow==26.0.1
+pandera==0.36.0
+plotly==7.2.0
+python-dotenv==1.2.4
+streamlit==1.68.0

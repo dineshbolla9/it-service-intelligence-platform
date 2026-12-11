@@ -1,0 +1,8 @@
+itsi:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      # Set by the Python pipeline (`itsi transform`); override via ITSI_DB_PATH.
+      path: "{{ env_var('ITSI_DB_PATH', '../data/warehouse/itsi.duckdb') }}"
+      threads: 4

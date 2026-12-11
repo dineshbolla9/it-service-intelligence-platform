@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: fct_incidents
+    description: One row per incident with lifecycle timestamps and derived KPIs inputs.
+    columns:
+      - name: incident_id
+        data_tests: [unique, not_null]
+      - name: opened_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: priority_label
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Critical', 'High', 'Moderate', 'Low']
+      - name: sla_met
+        data_tests: [not_null]
+      - name: resolution_band
+        data_tests: [not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: mart_backlog_daily
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+      - name: open_backlog
+        data_tests: [not_null]
+
+  - name: mart_kpi_period
+    description: Weekly and monthly KPIs. Grain = (period_type, period_start).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            columns: [period_type, period_start]
+    columns:
+      - name: period_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['week', 'month']
+
+  - name: mart_team_performance
+    columns:
+      - name: assignment_group
+        data_tests: [unique, not_null]
+
+  - name: mart_priority_category
+    columns:
+      - name: priority_code
+        data_tests: [not_null]

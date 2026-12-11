@@ -1,0 +1,83 @@
+// =====================================================================
+// IT Service Intelligence – DAX measures
+// Create a measure table (Enter Data > empty table named _Measures) and
+// add each measure below. Definitions match dbt/models/marts and
+// docs/kpi_definitions.md so Power BI and the Streamlit dashboard agree.
+// =====================================================================
+
+// ---------- Volume ----------
+Total Incidents = COUNTROWS ( fct_incidents )
+
+Resolved Incidents =
+CALCULATE ( [Total Incidents], fct_incidents[is_resolved] = TRUE () )
+
+Open Incidents =
+CALCULATE ( [Total Incidents], fct_incidents[is_open] = TRUE () )
+
+High Priority Incidents =
+CALCULATE ( [Total Incidents], fct_incidents[priority_code] <= 2 )
+
+// ---------- SLA ----------
+SLA Met =
+CALCULATE (
+    [Total Incidents],
+    fct_incidents[is_resolved] = TRUE (),
+    fct_incidents[sla_met] = TRUE ()
+)
+
+SLA Breaches = [Resolved Incidents] - [SLA Met]
+
+SLA Compliance % = DIVIDE ( [SLA Met], [Resolved Incidents] )
+
+High Priority SLA Compliance % =
+CALCULATE ( [SLA Compliance %], fct_incidents[priority_code] <= 2 )
+
+// Attribute SLA to the period an incident was RESOLVED (inactive relationship)
+SLA Compliance % (Resolved Date) =
+CALCULATE (
+    [SLA Compliance %],
+    USERELATIONSHIP ( fct_incidents[resolved_date], dim_date[date_day] )
+)
+
+Resolved Incidents (Resolved Date) =
+CALCULATE (
+    [Resolved Incidents],
+    USERELATIONSHIP ( fct_incidents[resolved_date], dim_date[date_day] )
+)
+
+// ---------- Resolution time ----------
+MTTR Mean (h) = AVERAGE ( fct_incidents[resolution_hours] )
+
+MTTR Median (h) = MEDIAN ( fct_incidents[resolution_hours] )
+
+MTTR P90 (h) = PERCENTILE.INC ( fct_incidents[resolution_hours], 0.9 )
+
+First Response Median (h) = MEDIAN ( fct_incidents[first_response_hours] )
+
+Resolved Within 24h % =
+DIVIDE (
+    CALCULATE ( [Resolved Incidents], fct_incidents[resolution_hours] < 24 ),
+    [Resolved Incidents]
+)
+
+// ---------- Process quality ----------
+Reassignment Rate =
+DIVIDE ( CALCULATE ( [Total Incidents], fct_incidents[was_reassigned] = TRUE () ), [Total Incidents] )
+
+Reopen Rate =
+DIVIDE ( CALCULATE ( [Total Incidents], fct_incidents[was_reopened] = TRUE () ), [Total Incidents] )
+
+Avg Reassignments = AVERAGE ( fct_incidents[reassignment_count] )
+
+// ---------- Backlog (semi-additive: take the last day in context) ----------
+Open Backlog (End of Period) =
+CALCULATE ( SUM ( mart_backlog_daily[open_backlog] ), LASTDATE ( dim_date[date_day] ) )
+
+Aged Backlog >30d (End of Period) =
+CALCULATE ( SUM ( mart_backlog_daily[aged_over_30_days] ), LASTDATE ( dim_date[date_day] ) )
+
+// ---------- Trend ----------
+Incidents Opened MoM % =
+VAR CurrentPeriod = [Total Incidents]
+VAR PreviousPeriod = CALCULATE ( [Total Incidents], DATEADD ( dim_date[date_day], -1, MONTH ) )
+RETURN DIVIDE ( CurrentPeriod - PreviousPeriod, PreviousPeriod )

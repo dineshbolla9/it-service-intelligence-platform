@@ -1,0 +1,16 @@
+services:
+  dashboard:
+    build: .
+    image: it-service-intelligence:latest
+    ports:
+      - "8501:8501"
+    environment:
+      ITSI_DB_PATH: /app/data/warehouse/itsi.duckdb
+      ITSI_RAW_DIR: /app/data/raw
+      ITSI_EXPORT_DIR: /app/data/exports
+      ITSI_REPORTS_DIR: /app/reports
+    volumes:
+      - itsi-data:/app/data
+
+volumes:
+  itsi-data:

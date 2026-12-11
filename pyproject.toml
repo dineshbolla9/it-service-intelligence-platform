@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "itsi"
+version = "1.0.0"
+description = "IT Service Intelligence Platform: validated incident ingestion, dbt transformations and service-desk KPIs"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Dinesh Bolla" }]
+
+[project.scripts]
+itsi = "itsi.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 150
+target-version = "py311"
+extend-exclude = ["dbt/target", "dbt/dbt_packages"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["S101", "RUF001", "RUF002"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+# Query modules build SQL from allow-listed identifiers and fixed fragments only;
+# every user-supplied value is passed as a bound parameter (see tests/test_dashboard_and_reports.py).
+"src/itsi/dashboard_data.py" = ["S608"]
+"src/itsi/insights.py" = ["S608"]
+"src/itsi/pipeline.py" = ["S608"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = ["full: needs the full downloaded dataset and warehouse"]
