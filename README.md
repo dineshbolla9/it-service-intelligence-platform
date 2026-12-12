@@ -209,3 +209,7 @@ reports/           generated recommendations (insights.md / insights.json)
 * **Code:** MIT ([LICENSE](LICENSE)).
 
 Author and maintainer: Dinesh Bolla ([@dineshbolla9](https://github.com/dineshbolla9)), MSc Data Science, University of Surrey.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [roadmap](ROADMAP.md) and the [security policy](SECURITY.md).
