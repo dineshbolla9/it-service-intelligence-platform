@@ -85,3 +85,34 @@ def test_streamlit_app_handles_empty_filter(built_settings, monkeypatch):
     at = AppTest.from_file(str(APP), default_timeout=60).run()
     at.multiselect[0].select("Critical").run()
     assert not at.exception
+
+
+def test_kpi_summary_csv_matches_headline_kpis(built_settings, tmp_path, monkeypatch):
+    """`itsi kpis` writes the same numbers the dashboard shows (issue #2)."""
+    import duckdb
+    import pandas as pd
+
+    from itsi.cli import main
+    from itsi.pipeline import KPI_DESCRIPTIONS, headline_kpis
+
+    out = tmp_path / "kpis.csv"
+    monkeypatch.setenv("ITSI_DB_PATH", str(built_settings.db_path))
+    assert main(["kpis", "--output", str(out)]) == 0
+
+    csv = pd.read_csv(out, dtype={"value": str}).set_index("metric")
+    assert list(csv.columns) == ["value", "description"]
+    with duckdb.connect(str(built_settings.db_path), read_only=True) as con:
+        expected = headline_kpis(con)
+    assert list(csv.index) == list(expected)
+    assert set(csv.index) == set(KPI_DESCRIPTIONS)
+    assert int(csv.at["total_incidents", "value"]) == int(expected["total_incidents"])
+    assert float(csv.at["sla_compliance_rate", "value"]) == pytest.approx(float(expected["sla_compliance_rate"]))
+    assert float(csv.at["mttr_hours_median", "value"]) == pytest.approx(float(expected["mttr_hours_median"]))
+    assert csv["description"].notna().all()
+
+
+def test_kpi_summary_default_path(built_settings):
+    from itsi.pipeline import write_kpi_summary
+
+    path = write_kpi_summary(built_settings)
+    assert path == built_settings.export_dir / "kpi_summary.csv" and path.stat().st_size > 0
