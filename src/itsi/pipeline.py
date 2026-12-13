@@ -97,6 +97,35 @@ def headline_kpis(con: duckdb.DuckDBPyConnection, where: str = "true", params: l
     return row.to_dict()
 
 
+KPI_DESCRIPTIONS = {
+    "total_incidents": "Incidents in the warehouse",
+    "resolved_incidents": "Incidents resolved or closed",
+    "open_incidents": "Incidents still open at the data cut-off",
+    "sla_compliance_rate": "Share of resolved incidents that met the SLA (0-1)",
+    "mttr_hours_mean": "Mean time to resolve, hours",
+    "mttr_hours_median": "Median time to resolve, hours",
+    "first_response_hours_median": "Median time to first response, hours",
+    "reopen_rate": "Share of incidents reopened at least once (0-1)",
+    "reassignment_rate": "Share of incidents reassigned at least once (0-1)",
+    "data_as_of": "Latest event timestamp in the source data",
+}
+
+
+def write_kpi_summary(settings: Settings, path: Path | None = None) -> Path:
+    """Write the headline KPIs as a two-column CSV (metric, value) plus a description column.
+
+    Values are the same numbers the dashboard shows (``headline_kpis``), unrounded.
+    """
+    target = path or settings.export_dir / "kpi_summary.csv"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with duckdb.connect(str(settings.db_path), read_only=True) as con:
+        kpis = headline_kpis(con)
+    rows = [{"metric": k, "value": ("" if pd.isna(v) else v), "description": KPI_DESCRIPTIONS.get(k, "")} for k, v in kpis.items()]
+    pd.DataFrame(rows, columns=["metric", "value", "description"]).to_csv(target, index=False)
+    log.info("kpi summary written", extra={"path": str(target)})
+    return target
+
+
 def read_table(con: duckdb.DuckDBPyConnection, table: str) -> pd.DataFrame:
     if table not in MART_TABLES:
         raise ValueError(f"unknown mart table {table!r}")

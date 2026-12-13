@@ -105,6 +105,7 @@ itsi split                        # write monthly batch files to data/batches (i
 itsi ingest data/batches          # load batches; already-loaded files are skipped
 itsi transform [--full-refresh]   # dbt build: models + tests
 itsi export --format parquet|csv  # marts for Power BI → data/exports
+itsi kpis [-o FILE]               # headline KPIs as CSV → data/exports/kpi_summary.csv
 itsi insights                     # reports/insights.md and insights.json
 ```
 

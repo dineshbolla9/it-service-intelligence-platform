@@ -51,6 +51,12 @@ def _cmd_export(s: Settings, a: argparse.Namespace) -> None:
         print(path)
 
 
+def _cmd_kpis(s: Settings, a: argparse.Namespace) -> None:
+    from itsi.pipeline import write_kpi_summary
+
+    print(write_kpi_summary(s, Path(a.output) if a.output else None))
+
+
 def _cmd_insights(s: Settings, a: argparse.Namespace) -> None:
     from itsi.insights import write_insights
 
@@ -89,6 +95,10 @@ def build_parser() -> argparse.ArgumentParser:
     e = sub.add_parser("export", help="export marts for Power BI")
     e.add_argument("--format", choices=["parquet", "csv"], default="parquet")
     e.set_defaults(func=_cmd_export)
+
+    k = sub.add_parser("kpis", help="write the headline KPIs to a CSV file")
+    k.add_argument("--output", "-o", help="CSV path (default: <export dir>/kpi_summary.csv)")
+    k.set_defaults(func=_cmd_kpis)
 
     sub.add_parser("insights", help="compute evidence-based recommendations").set_defaults(func=_cmd_insights)
     sub.add_parser("run", help="run the full pipeline end to end").set_defaults(func=_cmd_run)
