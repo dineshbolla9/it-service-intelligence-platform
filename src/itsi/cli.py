@@ -45,7 +45,11 @@ def _cmd_transform(s: Settings, a: argparse.Namespace) -> None:
 
 
 def _cmd_export(s: Settings, a: argparse.Namespace) -> None:
-    from itsi.pipeline import export_marts
+    from itsi.pipeline import export_headline_kpis, export_marts
+
+    if a.kpi_summary is not None:
+        print(export_headline_kpis(s, a.kpi_summary))
+        return
 
     for path in export_marts(s, a.format):
         print(path)
@@ -63,6 +67,7 @@ def _cmd_run(s: Settings, a: argparse.Namespace) -> None:
     a.paths = []
     a.full_refresh = False
     a.format = "parquet"
+    a.kpi_summary = None
     for step in (_cmd_download, _cmd_ingest, _cmd_transform, _cmd_export, _cmd_insights):
         step(s, a)
 
@@ -87,7 +92,9 @@ def build_parser() -> argparse.ArgumentParser:
     t.set_defaults(func=_cmd_transform)
 
     e = sub.add_parser("export", help="export marts for Power BI")
-    e.add_argument("--format", choices=["parquet", "csv"], default="parquet")
+    mode = e.add_mutually_exclusive_group()
+    mode.add_argument("--format", choices=["parquet", "csv"], default="parquet")
+    mode.add_argument("--kpi-summary", type=Path, metavar="PATH", help="write headline KPIs to a new CSV file")
     e.set_defaults(func=_cmd_export)
 
     sub.add_parser("insights", help="compute evidence-based recommendations").set_defaults(func=_cmd_insights)

@@ -105,8 +105,12 @@ itsi split                        # write monthly batch files to data/batches (i
 itsi ingest data/batches          # load batches; already-loaded files are skipped
 itsi transform [--full-refresh]   # dbt build: models + tests
 itsi export --format parquet|csv  # marts for Power BI → data/exports
+itsi export --kpi-summary kpis.csv # one row with the dashboard headline KPIs
 itsi insights                     # reports/insights.md and insights.json
 ```
+
+Run the KPI summary export after `itsi transform`. Missing KPI values are blank, not zero.
+The output path must not already exist; this option exports only the summary and cannot be combined with `--format`.
 
 ### Docker
 

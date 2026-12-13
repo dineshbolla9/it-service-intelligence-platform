@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import logging
 import os
 import shutil
@@ -95,6 +96,17 @@ def headline_kpis(con: duckdb.DuckDBPyConnection, where: str = "true", params: l
     """
     row = con.execute(sql, params or []).fetchdf().iloc[0]
     return row.to_dict()
+
+
+def export_headline_kpis(settings: Settings, target: Path) -> Path:
+    """Write one dashboard KPI summary row without modifying the warehouse."""
+    with duckdb.connect(str(settings.db_path), read_only=True) as con:
+        values = headline_kpis(con)
+    with target.open("x", encoding="utf-8", newline="") as fp:
+        writer = csv.DictWriter(fp, fieldnames=list(values))
+        writer.writeheader()
+        writer.writerow({key: "" if pd.isna(value) else value for key, value in values.items()})
+    return target
 
 
 def read_table(con: duckdb.DuckDBPyConnection, table: str) -> pd.DataFrame:
