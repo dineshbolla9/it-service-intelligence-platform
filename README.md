@@ -206,7 +206,7 @@ reports/           generated recommendations (insights.md / insights.json)
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The raw file is downloaded at
   run time and is not committed. `tests/fixtures/sample_incident_events.csv` is an
   unmodified subset (all events of 423 incidents), redistributed under CC BY 4.0 for tests.
-* **Code:** MIT ([LICENSE](LICENSE)).
+* **Code:** MIT ([LICENSE](LICENSE)). **Data:** CC BY 4.0, see [DATA_LICENSE.md](DATA_LICENSE.md).
 
 Author and maintainer: Dinesh Bolla ([@dineshbolla9](https://github.com/dineshbolla9)), MSc Data Science, University of Surrey.
 
