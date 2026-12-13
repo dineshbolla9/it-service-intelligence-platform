@@ -2,58 +2,241 @@ version: 2
 
 models:
   - name: fct_incidents
-    description: One row per incident with lifecycle timestamps and derived KPIs inputs.
+    description: >
+      One row per incident with lifecycle timestamps and the inputs for every KPI. Final attributes
+      come from the incident's latest event in the audit log; timestamps are derived from its full
+      event history. "Now" is `data_as_of`, the last recorded event, because the source is a snapshot.
     columns:
       - name: incident_id
+        description: Incident number from the source system (business key).
         data_tests: [unique, not_null]
+      - name: final_state
+        description: Incident state on the latest event (e.g. New, Active, Awaiting ..., Resolved, Closed).
+      - name: is_resolved
+        description: True when final_state is Resolved or Closed.
+      - name: is_open
+        description: True when the incident is not resolved at data_as_of (the negation of is_resolved).
+      - name: opened_at
+        description: Timestamp the incident was opened.
       - name: opened_date
+        description: Date part of opened_at; joins to dim_date.date_day.
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_date')
                 field: date_day
+      - name: first_response_at
+        description: First event that moved the incident out of the New state (first-response proxy).
+      - name: resolved_at
+        description: >
+          Resolution timestamp for resolved incidents; falls back to closed_at when the source has no
+          resolved_at. Null for open incidents.
+      - name: resolved_date
+        description: Date part of resolved_at.
+      - name: resolved_at_imputed
+        description: True when resolved_at was taken from closed_at because the source value was missing.
+      - name: closed_at
+        description: Timestamp the incident was closed, as recorded in the source.
+      - name: data_as_of
+        description: Latest event timestamp in the whole extract; used as the reference "now".
+      - name: first_response_hours
+        description: Hours from opened_at to first_response_at, rounded to 2 decimals.
+      - name: resolution_hours
+        description: Hours from opened_at to resolved_at (time to resolve), rounded to 2 decimals. Null when open.
+      - name: open_age_days
+        description: For open incidents, whole days from opened_at to data_as_of. Null when resolved.
+      - name: resolution_band
+        description: >
+          Time-to-resolve bucket: '1. < 4 hours', '2. 4-24 hours', '3. 1-3 days', '4. 3-7 days',
+          '5. 7-30 days', '6. > 30 days', or 'Open'. The numeric prefix keeps the bands in order.
+        data_tests: [not_null]
+      - name: priority_code
+        description: Final priority, 1 (Critical) to 4 (Low). Codes 1-2 count as high priority in the marts.
       - name: priority_label
+        description: Text label for priority_code.
         data_tests:
           - accepted_values:
               arguments:
                 values: ['Critical', 'High', 'Moderate', 'Low']
+      - name: initial_priority_code
+        description: Priority on the incident's first event.
+      - name: priority_changed
+        description: True when the final priority differs from the initial priority.
+      - name: impact_code
+        description: Impact code from the source (1 high to 3 low).
+      - name: urgency_code
+        description: Urgency code from the source (1 high to 3 low).
+      - name: category
+        description: Incident category on the latest event.
+      - name: subcategory
+        description: Incident subcategory on the latest event.
+      - name: assignment_group
+        description: Team (assignment group) holding the incident on the latest event.
+      - name: assigned_to
+        description: Pseudonymised agent identifier on the latest event.
+      - name: contact_type
+        description: Channel the incident was reported through (e.g. Phone, Email, Self service).
       - name: sla_met
+        description: Source flag `made_sla`; true when the incident met its SLA target.
         data_tests: [not_null]
-      - name: resolution_band
-        data_tests: [not_null]
+      - name: reassignment_count
+        description: Number of times the incident moved between assignment groups or agents.
+      - name: was_reassigned
+        description: True when reassignment_count > 0.
+      - name: reopen_count
+        description: Number of times the incident was reopened.
+      - name: was_reopened
+        description: True when reopen_count > 0.
+      - name: used_knowledge_base
+        description: Source flag; true when a knowledge-base article was used.
+      - name: linked_to_problem
+        description: True when the incident references a problem record.
+      - name: was_ever_awaiting
+        description: True when any event put the incident in an Awaiting state (user, vendor, problem, evidence).
+      - name: event_count
+        description: Number of audit-log events recorded for the incident.
+      - name: closed_code
+        description: Closure code on the latest event (pseudonymised code from the source).
 
   - name: dim_date
+    description: Calendar with one row per day from the first opened incident to data_as_of.
     columns:
       - name: date_day
+        description: Calendar date (primary key).
         data_tests: [unique, not_null]
+      - name: year
+        description: Calendar year.
+      - name: month
+        description: Month number, 1-12.
+      - name: year_month
+        description: Year and month as 'YYYY-MM' for sorting.
+      - name: month_label
+        description: Short month and year for display, e.g. 'Mar 2016'.
+      - name: month_start
+        description: First day of the month.
+      - name: week_start
+        description: Monday of the ISO week.
+      - name: iso_day_of_week
+        description: ISO day of week, 1 (Monday) to 7 (Sunday).
+      - name: day_name
+        description: Day name, e.g. 'Monday'.
+      - name: is_weekend
+        description: True on Saturday and Sunday.
 
   - name: mart_backlog_daily
+    description: >
+      Open backlog at the end of each day, with ageing buckets. An incident is open at the end of day D
+      if it was opened before D+1 and not resolved before D+1.
     columns:
       - name: date_day
+        description: Calendar date (one row per day in dim_date).
         data_tests: [unique, not_null]
       - name: open_backlog
+        description: Incidents open at the end of the day.
         data_tests: [not_null]
+      - name: open_backlog_high_priority
+        description: Open incidents with priority_code 1 or 2.
+      - name: aged_0_7_days
+        description: Open incidents aged up to 7 days at the end of the day.
+      - name: aged_8_30_days
+        description: Open incidents aged 8 to aged_backlog_days (default 30) days.
+      - name: aged_over_30_days
+        description: Open incidents older than aged_backlog_days (default 30) days.
 
   - name: mart_kpi_period
-    description: Weekly and monthly KPIs. Grain = (period_type, period_start).
+    description: >
+      Weekly and monthly KPIs. Grain = (period_type, period_start). Volume measures use the date of each
+      flow (opened / resolved); SLA, resolution and rate measures are attributed to the period in which the
+      incident was resolved. Rates are 0-1, rounded to 4 decimals; hours are rounded to 2 decimals.
     data_tests:
       - unique_combination_of_columns:
           arguments:
             columns: [period_type, period_start]
     columns:
       - name: period_type
+        description: "'week' or 'month'."
         data_tests:
           - accepted_values:
               arguments:
                 values: ['week', 'month']
+      - name: period_start
+        description: First day of the week (Monday) or month.
+      - name: incidents_opened
+        description: Incidents opened in the period.
+      - name: high_priority_opened
+        description: Incidents with priority_code 1 or 2 opened in the period.
+      - name: incidents_resolved
+        description: Incidents resolved in the period.
+      - name: resolved_within_sla
+        description: Incidents resolved in the period that met their SLA.
+      - name: sla_compliance_rate
+        description: resolved_within_sla / incidents_resolved. Null when nothing was resolved.
+      - name: mttr_hours_mean
+        description: Mean resolution_hours of incidents resolved in the period.
+      - name: mttr_hours_median
+        description: Median resolution_hours of incidents resolved in the period.
+      - name: mttr_hours_p90
+        description: 90th percentile of resolution_hours of incidents resolved in the period.
+      - name: first_response_hours_median
+        description: Median first_response_hours of incidents resolved in the period.
+      - name: reopen_rate
+        description: Share of incidents resolved in the period that were ever reopened.
+      - name: reassignment_rate
+        description: Share of incidents resolved in the period that were ever reassigned.
+      - name: backlog_end_of_period
+        description: open_backlog on the last day of the period in mart_backlog_daily.
+      - name: aged_backlog_end_of_period
+        description: aged_over_30_days on the last day of the period.
 
   - name: mart_team_performance
+    description: Volume and performance by assignment group (team) over the whole extract.
     columns:
       - name: assignment_group
+        description: Team (assignment group) on the incident's latest event.
         data_tests: [unique, not_null]
+      - name: incidents
+        description: Incidents held by the team.
+      - name: incidents_resolved
+        description: Of those, incidents resolved.
+      - name: incidents_open
+        description: Of those, incidents still open at data_as_of.
+      - name: sla_compliance_rate
+        description: Share of the team's resolved incidents that met SLA (0-1).
+      - name: mttr_hours_median
+        description: Median resolution_hours.
+      - name: mttr_hours_mean
+        description: Mean resolution_hours.
+      - name: mttr_hours_p90
+        description: 90th percentile of resolution_hours.
+      - name: first_response_hours_median
+        description: Median first_response_hours.
+      - name: avg_reassignments
+        description: Mean reassignment_count per incident.
+      - name: reopen_rate
+        description: Share of the team's incidents that were reopened (0-1).
+      - name: high_priority_share
+        description: Share of the team's incidents with priority_code 1 or 2 (0-1).
 
   - name: mart_priority_category
+    description: Volume and performance by priority and category. Grain = (priority_code, category).
     columns:
       - name: priority_code
+        description: Final priority, 1 (Critical) to 4 (Low).
         data_tests: [not_null]
+      - name: priority_label
+        description: Text label for priority_code.
+      - name: category
+        description: Incident category.
+      - name: incidents
+        description: Incidents in this priority and category.
+      - name: incidents_resolved
+        description: Of those, incidents resolved.
+      - name: sla_compliance_rate
+        description: Share of resolved incidents that met SLA (0-1).
+      - name: mttr_hours_median
+        description: Median resolution_hours.
+      - name: mttr_hours_mean
+        description: Mean resolution_hours.
+      - name: reassignment_rate
+        description: Share of incidents that were ever reassigned (0-1).
