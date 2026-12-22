@@ -27,8 +27,9 @@ docker:
 screenshots:      ## requires a running dashboard on :8501 and `playwright install chromium`
 	$(PY) scripts/capture_screenshots.py
 
-audit:
-	$(BIN)/pip-audit -r requirements.txt
+audit:  # same as CI; see docs/security-exceptions.md for the one documented exception
+	$(BIN)/python scripts/check_security_exceptions.py
+	$(BIN)/pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
 clean:
 	rm -rf data/warehouse data/exports dbt/target .pytest_cache
