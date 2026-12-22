@@ -1,5 +1,9 @@
 # IT Service Intelligence Platform
 
+[![CI](https://github.com/dineshbolla9/it-service-intelligence-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/dineshbolla9/it-service-intelligence-platform/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**[Try the incident analytics demo](https://dineshbolla9.github.io/demos/#incident-analytics)** (runs in your browser, labelled demonstration data) · **[Case study](https://dineshbolla9.github.io/projects/it-service-intelligence-platform/)** · **[Portfolio](https://dineshbolla9.github.io)**
+
 An end-to-end analytics pipeline for IT service-desk incident data: validated and incremental
 ingestion into DuckDB, tested dbt transformations, a star-schema KPI layer, an interactive
 Streamlit dashboard, Power BI assets, and recommendations generated from the computed results.
