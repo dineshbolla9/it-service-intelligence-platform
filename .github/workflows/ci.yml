@@ -36,7 +36,11 @@ jobs:
           itsi ingest tests/fixtures/sample_incident_events.csv
           itsi transform
       - name: Dependency vulnerability audit
-        run: pip-audit -r requirements.txt
+        run: |
+          # One documented exception: Pillow CVE-2026-137940 has no patched release yet (docs/security-exceptions.md).
+          # The guard fails this step when a fix appears, or when any other vulnerability ID is ignored.
+          python scripts/check_security_exceptions.py
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   docker:
     runs-on: ubuntu-latest
